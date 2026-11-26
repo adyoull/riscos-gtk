@@ -1,5 +1,36 @@
 # Changelog
 
+## !GTKLibs 3.24.52-35 (2026-11-26)
+Scrolling 77 → 98 steps a second on a Pi 4 (tests/rol/scrollbench.c, a
+900x640 text view, 300 steps; two or three runs of each):
+
+| | steps a second |
+|---|---|
+| -34 (both off) | 75.7, 77.7 |
+| straight to the screen only | 90.4, 92.1 |
+| no clear only | 85.1, 84.7 |
+| -35 (both) | 97.0, 97.5, 99.0 |
+
+- **Windows swapped straight into screen memory** (gdkriscos-server.c:
+  direct_window, blit_swapped). On a 32 bpp TBGR screen (the usual RISC OS
+  desktop), an update no longer copies cairo's pixels into the window's
+  sprite (red and blue swapped) for OS_SpriteOp to plot: each Wimp
+  rectangle is swapped from cairo's surface onto the screen, one pass
+  instead of two. Not for windows with a program's pixel area; the sprite
+  is brought up to date if it's ever plotted. RISCOS_GTK_DIRECT_PLOT=0: as
+  before. The Log says which.
+- **No clear before a paint GTK covers** (patches/gtk+3.0 gdkwindow.c;
+  gdkwindow-riscos.c, gtkriscostheme.c). GDK filled each paint's area with
+  the window's background and GtkWindow then painted its own over all of
+  it. A GtkWindow that isn't app-paintable, with an opaque background and
+  no title bar widget of its own, is marked when mapped or restyled, and
+  GDK leaves the clear out for it. RISCOS_GTK_PAINT_CLEAR=1: always clear.
+- Tests: the fake counts ScreenStart reads (fake_screen_starts); tests that
+  waited for a plot accept a screen write too. Suite 659 ok (frontend-fake 4
+  is flaky, with or without the change).
+- Checked: all eight RC19 programs on RISC OS 5.31 on Linux; RC18's L3afpad
+  and ClawsMail still run on !GTKLibs -34.
+
 ## 3.24.52-riscos1.0-rc19 (2026-11-26)
 - **Toolchain: riscos-crossdev 1.14** (`.riscos-deps`), with UnixLib 5.0.3.11
   (crossdev's build has word-aligned `.data`, as riscos-unixlib 5.0.3.12).
