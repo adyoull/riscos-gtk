@@ -1260,7 +1260,7 @@ hook (int reason)
       opened_seen = fake_menus_opened;
       menu_seen = 1;
     }
-  if (stage == 0 && tt_window && gtk_widget_get_mapped (tt_window) && fake_plots > 0 &&
+  if (stage == 0 && tt_window && gtk_widget_get_mapped (tt_window) && fake_plots + fake_screen_starts > 0 &&
       gtk_widget_get_allocated_width (tt_entry) > 1)
     {
       stage = 1;

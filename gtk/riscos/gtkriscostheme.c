@@ -1068,6 +1068,49 @@ grip_init (void)
                               grip_map_hook, NULL, NULL);
 }
 
+/* GDK clears each paint's area to the window's background before GTK
+   draws, and GtkWindow then paints its own background over all of it.
+   A top-level window whose drawing covers every pixel (not app-paintable,
+   an opaque background, no title bar widget of the program's own, which
+   GtkWindow leaves out) is marked, and GDK leaves the clear out
+   (gdk/riscos/gdkwindow-riscos.c _gdk_riscos_window_paint_covers). Looked
+   at again whenever the window is mapped or its style changes. */
+static void
+covers_mark (GtkWidget *w)
+{
+  GdkWindow *win;
+  GtkStyleContext *ctx;
+  GdkRGBA *bg = NULL;
+  gboolean covers;
+
+  if (!GTK_IS_WINDOW (w) || !gtk_widget_is_toplevel (w) || (win = gtk_widget_get_window (w)) == NULL)
+    return;
+  ctx = gtk_widget_get_style_context (w);
+  gtk_style_context_get (ctx, gtk_style_context_get_state (ctx), "background-color", &bg, NULL);
+  covers = !gtk_widget_get_app_paintable (w) && gtk_window_get_titlebar (GTK_WINDOW (w)) == NULL &&
+           bg != NULL && bg->alpha >= 1.0;
+  if (bg)
+    gdk_rgba_free (bg);
+  g_object_set_data (G_OBJECT (win), "riscos-gtk-paint-covers", covers ? GINT_TO_POINTER (1) : NULL);
+}
+
+static gboolean
+covers_hook (GSignalInvocationHint *hint, guint n, const GValue *params, gpointer data)
+{
+  GtkWidget *w = g_value_get_object (&params[0]);
+
+  if (w && GTK_IS_WINDOW (w))
+    covers_mark (w);
+  return TRUE;
+}
+
+static void
+covers_init (void)
+{
+  g_signal_add_emission_hook (g_signal_lookup ("map", GTK_TYPE_WIDGET), 0, covers_hook, NULL, NULL);
+  g_signal_add_emission_hook (g_signal_lookup ("style-updated", GTK_TYPE_WIDGET), 0, covers_hook, NULL, NULL);
+}
+
 /* The Style Guide's keys for writable icons that GTK lacks: Ctrl-U
    deletes the whole line (GtkEntry's delete-from-cursor with paragraphs
    deletes all its text) */
@@ -1095,6 +1138,7 @@ _gtk_riscos_theme_init (GdkDisplay *display)
   _gtk_menu_riscos_init ();   /* Menu clicks and Left Alt keys (gtkmenu-riscos.c) */
   grip_init ();
   keys_init ();
+  covers_init ();   /* GDK can leave out clearing a paint (gdkwindow-riscos.c) */
   _gtk_riscos_iconbar_init (display);
   if (env && strcmp (env, "0") == 0)
     return;

@@ -91,7 +91,7 @@ hook (int reason)
 {
   int i;
 
-  if (stage == 0 && gl_window && gtk_widget_get_mapped (gl_window) && (gl_frames >= 1 || gl_error[0]) && fake_plots > 0)
+  if (stage == 0 && gl_window && gtk_widget_get_mapped (gl_window) && (gl_frames >= 1 || gl_error[0]) && fake_plots + fake_screen_starts > 0)
     {
       stage = 1;
       for (i = 0; i < 10; i++)

@@ -51,7 +51,18 @@ diff -ruN a/gdk/gdkwindow.c b/gdk/gdkwindow.c
    /* Need to create a native window */
  
    screen = gdk_window_get_screen (window);
-@@ -2963,6 +2971,13 @@
+@@ -2926,6 +2934,10 @@
+                                                                       error);
+ }
+ 
++#ifdef GDK_WINDOWING_RISCOS
++gboolean _gdk_riscos_window_paint_covers (GdkWindow *window);
++#endif
++
+ static void
+ gdk_window_begin_paint_internal (GdkWindow            *window,
+ 			         const cairo_region_t *region)
+@@ -2963,6 +2975,13 @@
    surface_content = gdk_window_get_content (window);
  
    window->current_paint.use_gl = window->impl_window->gl_paint_context != NULL;
@@ -65,7 +76,22 @@ diff -ruN a/gdk/gdkwindow.c b/gdk/gdkwindow.c
  
    if (window->current_paint.use_gl)
      {
-@@ -3626,6 +3641,10 @@
+@@ -3015,7 +3034,13 @@
+       window->current_paint.surface_needs_composite = FALSE;
+     }
+ 
+-  if (!cairo_region_is_empty (window->current_paint.region))
++  if (!cairo_region_is_empty (window->current_paint.region)
++#ifdef GDK_WINDOWING_RISCOS
++      /* riscos-gtk: not when GTK will paint every pixel of it anyway (a
++         GtkWindow with an opaque background: gdk/riscos/gdkwindow-riscos.c) */
++      && !_gdk_riscos_window_paint_covers (window)
++#endif
++      )
+     gdk_window_clear_backing_region (window);
+ }
+ 
+@@ -3626,6 +3651,10 @@
   * Deprecated: 3.22: Use gdk_window_begin_draw_frame() and
   *   gdk_drawing_context_get_cairo_context() instead
   **/
@@ -76,7 +102,7 @@ diff -ruN a/gdk/gdkwindow.c b/gdk/gdkwindow.c
  cairo_t *
  gdk_cairo_create (GdkWindow *window)
  {
-@@ -3639,6 +3658,15 @@
+@@ -3639,6 +3668,15 @@
  
    cr = cairo_create (surface);
  
@@ -92,7 +118,7 @@ diff -ruN a/gdk/gdkwindow.c b/gdk/gdkwindow.c
    region = gdk_window_get_current_paint_region (window);
    gdk_cairo_region (cr, region);
    cairo_region_destroy (region);
-@@ -7442,8 +7470,11 @@
+@@ -7442,8 +7480,11 @@
  G_GNUC_BEGIN_IGNORE_DEPRECATIONS
    if (composited && (!gdk_display_supports_composite (display) || !impl_class->set_composited))
      {

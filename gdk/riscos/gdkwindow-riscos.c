@@ -147,6 +147,31 @@ update_dirty_windows_and_sync (void)
     gdk_display_flush (GDK_DISPLAY (display));
 }
 
+/* riscos-gtk: whether GDK can leave out clearing a paint's area to the
+   window's background before GTK draws (patched in gdk/gdkwindow.c). GTK
+   marks a top-level window whose own drawing covers every pixel: a
+   GtkWindow that isn't app-paintable, with an opaque background
+   (gtk/riscos/gtkriscostheme.c, "riscos-gtk-paint-covers"). The clear was
+   about 6% of a scroll step on a Pi 4. RISCOS_GTK_PAINT_CLEAR=1: always
+   clear, as GDK does elsewhere. */
+gboolean _gdk_riscos_window_paint_covers (GdkWindow *window);
+
+gboolean
+_gdk_riscos_window_paint_covers (GdkWindow *window)
+{
+  static int always = -1;
+  GdkWindow *top = window->impl_window;
+
+  if (always < 0)
+    {
+      const char *e = g_getenv ("RISCOS_GTK_PAINT_CLEAR");
+      always = e != NULL && atoi (e) != 0;
+    }
+  if (always || top == NULL || GDK_WINDOW_DESTROYED (window))
+    return FALSE;
+  return g_object_get_data (G_OBJECT (top), "riscos-gtk-paint-covers") != NULL;
+}
+
 /* riscos-gtk: gdk_cairo_create outside the paint cycle (patched in
    gdk/gdkwindow.c): what the window covers is marked as changed, and
    copied and plotted once the caller has drawn (a high-priority idle).

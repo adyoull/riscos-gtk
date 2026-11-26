@@ -1311,7 +1311,7 @@ hook (int reason)
             break;
           }
       g_list_free (tops);
-      if (main_win && fake_plots > 0)
+      if (main_win && fake_plots + fake_screen_starts > 0)
         {
           stage = 1;
           for (i = 0; i < FAKE_MAX_WINDOWS; i++)

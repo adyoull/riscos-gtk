@@ -149,7 +149,7 @@ hook (int reason)
   switch (stage)
     {
     case 0:
-      if (win && gtk_widget_get_mapped (win) && drawn > 0 && fake_plots > 0)
+      if (win && gtk_widget_get_mapped (win) && drawn > 0 && fake_plots + fake_screen_starts > 0)
         {
           stage = 1;
           /* events to the window opened (the newest made may be another) */

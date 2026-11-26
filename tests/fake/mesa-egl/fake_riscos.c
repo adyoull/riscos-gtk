@@ -29,6 +29,9 @@ fake_screen_t fake_screen;
 fake_window_t fake_windows[FAKE_MAX_WINDOWS];
 int fake_update_rect[4];
 int fake_vsyncs, fake_update_calls, fake_redraw_calls, fake_plots;
+/* reads of ScreenStart (OS_ReadVduVariables 148): GDK writing a window
+   straight into screen memory instead of plotting it (fake_plots) */
+int fake_screen_starts;
 int fake_sprite_creates;
 int fake_force_redraws, fake_force_rect[5], fake_scaled_plots;
 int fake_nested_opens, fake_nested_window, fake_nested_parent, fake_nested_flags;
@@ -1003,7 +1006,8 @@ static _kernel_oserror *swi(int no, _kernel_swi_regs *in, _kernel_swi_regs *out)
             case 11:  *vals = fake_screen.w - 1; break;
             case 12:  *vals = fake_screen.h - 1; break;
             case 7:   *vals = fake_screen.w * fake_screen.h * 4; break;
-            case 148: *vals = (int) (long) (fake_screen.mem + (size_t) (fake_screen.vdu_bank - 1) *
+            case 148: fake_screen_starts++;
+                      *vals = (int) (long) (fake_screen.mem + (size_t) (fake_screen.vdu_bank - 1) *
                                             fake_screen.w * fake_screen.h); break;
             default:  *vals = 0;
             }

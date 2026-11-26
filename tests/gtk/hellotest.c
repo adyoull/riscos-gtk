@@ -103,10 +103,10 @@ hook (int reason)
       find_colours (200, 150, 1100, 650);
     }
   if (stage == 0 && hello_window && gtk_widget_get_mapped (hello_window) &&
-      gtk_widget_get_allocated_width (hello_button) > 1 && fake_plots > 0)
+      gtk_widget_get_allocated_width (hello_button) > 1 && fake_plots + fake_screen_starts > 0)
     {
       stage = 1;
-      plots_at_click = fake_plots;
+      plots_at_click = fake_plots + fake_screen_starts;
       g_signal_connect (hello_window, "key-press-event", G_CALLBACK (on_key), NULL);
       centre (hello_button, &x, &y);
       add (FAKE_MOVE, x, y, 0);
@@ -202,7 +202,7 @@ main (int argc, char **argv)
          "title in the Wimp's alphabet (Latin-1; the em dash has none)");
   printf ("# title \"%s\"\n", title_seen);
   check (hello_clicks == 1, "the button's clicked signal (Select press + release)");
-  check (fake_plots > plots_at_click, "the window redrew after the click");
+  check (fake_plots + fake_screen_starts > plots_at_click, "the window redrew after the click");
   check (strcmp (hello_entry_text, "Hi") == 0, "typing into the entry (Key_Pressed, caret), Ctrl-U deleting the line first");
   printf ("# entry text \"%s\"\n", hello_entry_text);
   check (hello_option == 1, "the check box toggled by a click");

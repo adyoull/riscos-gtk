@@ -1224,6 +1224,86 @@ pix_blit (GdkRiscosServer *server, PixelArea *p, const int *P, const int *I)
     }
 }
 
+/* A window's pixels written straight into screen memory, red and blue
+   swapped on the way, instead of copied into its sprite (swapping) and
+   then plotted with OS_SpriteOp: on a 32 bpp TBGR screen (the usual RISC
+   OS desktop) that is one pass over the pixels instead of two. Only for
+   windows without a program's pixel area (those plot their sprite), and
+   not with RISCOS_GTK_DIRECT_PLOT=0 (another screen driver that needs
+   OS_SpriteOp, say). Measured on a Pi 4 (tests/rol/scrollbench.c):
+   handoffs/2026-11-26-gtklibs-35-direct-swap-no-clear.md. */
+typedef struct {
+  char *screen;
+  int line, xlimit, ylimit;
+} DirectScreen;
+
+static gboolean
+direct_plot_allowed (void)
+{
+  static int allowed = -1;
+
+  if (allowed < 0)
+    {
+      const char *e = g_getenv ("RISCOS_GTK_DIRECT_PLOT");
+      allowed = !(e && atoi (e) == 0);
+    }
+  return allowed;
+}
+
+/* The screen, read once a redraw or update loop (ScreenStart, LineLength,
+   XWindLimit, YWindLimit, Log2BPP): FALSE if it isn't 32 bpp */
+static gboolean
+direct_screen (GdkRiscosServer *server, DirectScreen *d)
+{
+  static const int vars[] = { 148, 6, 11, 12, 9, -1 };
+  int vals[5];
+  _kernel_swi_regs r;
+
+  if (server->log2bpp != 5)
+    return FALSE;
+  r.r[0] = (int) vars;
+  r.r[1] = (int) vals;
+  if (swi (OS_ReadVduVariables, &r) != NULL || vals[0] == 0 || vals[4] != 5)
+    return FALSE;
+  d->screen = (char *) vals[0];
+  d->line = vals[1];
+  d->xlimit = vals[2];
+  d->ylimit = vals[3];
+  return TRUE;
+}
+
+/* The part of cairo's surface (its top left at OS units x, top; top
+   exclusive) inside c (OS units, inclusive: x0, y0, x1, y1), swapped onto
+   the screen */
+static void
+blit_swapped (GdkRiscosServer *server, const DirectScreen *d, cairo_surface_t *surface,
+              int x, int top, const int *c)
+{
+  const guint8 *data = cairo_image_surface_get_data (surface);
+  int stride = cairo_image_surface_get_stride (surface);
+  int sw = cairo_image_surface_get_width (surface), sh = cairo_image_surface_get_height (surface);
+  int col0 = x >> server->dev_xeig;                 /* the surface's top left, screen pixels */
+  int row0 = d->ylimit - ((top - (1 << server->dev_yeig)) >> server->dev_yeig);
+  int x0 = c[0] >> server->dev_xeig, x1 = c[2] >> server->dev_xeig;
+  int y0 = d->ylimit - (c[3] >> server->dev_yeig), y1 = d->ylimit - (c[1] >> server->dev_yeig);
+  int y;
+
+  if (data == NULL || c[2] < c[0] || c[3] < c[1])
+    return;
+  x0 = MAX (MAX (x0, col0), 0);
+  x1 = MIN (MIN (x1, col0 + sw - 1), d->xlimit);
+  y0 = MAX (MAX (y0, row0), 0);
+  y1 = MIN (MIN (y1, row0 + sh - 1), d->ylimit);
+  if (x1 < x0)
+    return;
+  for (y = y0; y <= y1; y++)
+    swap_rb ((guint32 *) (d->screen + y * d->line) + x0,
+             (const guint32 *) (data + (y - row0) * stride) + (x0 - col0), x1 - x0 + 1);
+}
+
+static gboolean direct_window (GdkRiscosServer *server, RiscosWindow *w);
+static void sync_sprite (cairo_surface_t *surface);
+
 /* Plot a window's sprite for each rectangle of a redraw or update loop,
    and paint whatever the sprite doesn't cover (after the Wimp has made
    the window bigger and before GTK has drawn the new size): the work area
@@ -1240,7 +1320,15 @@ plot_rectangles (GdkRiscosServer *server, RiscosWindow *w, int *block, int more)
   int sw = w->surface ? cairo_image_surface_get_width (w->surface) << server->dev_xeig : 0;
   int sh = w->surface ? cairo_image_surface_get_height (w->surface) << server->dev_yeig : 0;
   int pxw = 1 << server->dev_xeig, pxh = 1 << server->dev_yeig;
+  DirectScreen ds;
+  gboolean direct = area != NULL && direct_window (server, w);
 
+  if (direct && !direct_screen (server, &ds))
+    {
+      /* not 32 bpp after all: the sprite, brought up to date, plotted */
+      direct = FALSE;
+      sync_sprite (w->surface);
+    }
   while (more)
     {
       int ox = block[1] - block[5];         /* work area origin on screen */
@@ -1296,6 +1384,12 @@ plot_rectangles (GdkRiscosServer *server, RiscosWindow *w, int *block, int more)
                 pix_blit (server, p, P, I);
             }
           set_gwindow (R[0], R[1], R[2], R[3]);
+        }
+      else if (area && direct)
+        {
+          /* block[7..10]: this rectangle, x1/y1 exclusive */
+          int R[4] = { block[7], block[8], block[9] - pxw, block[10] - pxh };
+          blit_swapped (server, &ds, w->surface, ox, oy, R);
         }
       else if (area)
         {
@@ -1387,7 +1481,10 @@ handle_redraw (GdkRiscosServer *server, int *block)
     return;
   if (w)
     {
-      sync_sprite_if_stale (w->surface);
+      if (direct_window (server, w))
+        cairo_surface_flush (w->surface);
+      else
+        sync_sprite_if_stale (w->surface);
       plot_rectangles (server, w, block, r.r[0]);
       drawn = TRUE;                /* a window of ours is on the screen */
     }
@@ -1895,6 +1992,10 @@ _gdk_riscos_server_new (const char *display, GError **error)
               name, server->screen_w, server->screen_h, 1 << server->log2bpp,
               (server->mode_flags & MODEFLAG_TRGB) ? "TRGB" : "TBGR",
               server->dev_xeig, server->dev_yeig);
+  if (server->log2bpp == 5 && !(server->mode_flags & MODEFLAG_TRGB))
+    g_printerr ("riscos-gtk: windows plotted %s\n", direct_plot_allowed () ?
+                "straight into screen memory, red and blue swapped on the way" :
+                "with OS_SpriteOp (RISCOS_GTK_DIRECT_PLOT=0)");
   if (server->scale != 1)
     g_printerr ("riscos-gtk: GDK scale %d (%d dpi screen: GTK lays out in 90 dpi pixels)\n",
                 server->scale, 180 >> server->dev_xeig);
@@ -2419,6 +2520,20 @@ sync_sprite_region (cairo_surface_t *surface, const cairo_region_t *damage)
     }
 }
 
+/* The window's pixels go straight from cairo's surface to the screen
+   (blit_swapped): a TBGR sprite, a 32 bpp screen, no pixel area. Its
+   sprite is then only brought up to date if it's ever plotted. */
+static gboolean
+direct_window (GdkRiscosServer *server, RiscosWindow *w)
+{
+  RiscosSprite *s;
+
+  if (w->surface == NULL || w->pix != NULL || server->log2bpp != 5 || !direct_plot_allowed ())
+    return FALSE;
+  s = cairo_surface_get_user_data (w->surface, &_gdk_riscos_sprite_data_key);
+  return s != NULL && s->swap;
+}
+
 /* Before the Wimp's redraw plots it: copy anything not copied yet */
 static void
 sync_sprite_if_stale (cairo_surface_t *surface)
@@ -2596,7 +2711,10 @@ _gdk_riscos_server_window_update (GdkRiscosServer *server, gint id,
       cairo_region_destroy (area);
       return;
     }
-  sync_sprite_region (surface, area);
+  if (direct_window (server, w))
+    mark_sprite_stale (surface);     /* plotted from cairo's surface instead */
+  else
+    sync_sprite_region (surface, area);
   /* one Wimp update per area, or one round them all when there are many */
   n = area ? cairo_region_num_rectangles (area) : 1;
   if (n > 8)
@@ -2689,7 +2807,10 @@ update_region (GdkRiscosServer *server, RiscosWindow *w, const cairo_region_t *r
       r.r[1] = (int) block;
       if (swi (Wimp_UpdateWindow, &r) != NULL)
         break;
-      sync_sprite_if_stale (w->surface);
+      if (direct_window (server, w))
+        cairo_surface_flush (w->surface);
+      else
+        sync_sprite_if_stale (w->surface);
       plot_rectangles (server, w, block, r.r[0]);
     }
 }

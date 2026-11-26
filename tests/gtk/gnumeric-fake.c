@@ -492,7 +492,7 @@ hook (int reason)
     {
     case 0:
       wbcg = first_wbcg ();
-      if (wbcg && gtk_widget_get_mapped (GTK_WIDGET (wbcg_toplevel (wbcg))) && fake_plots > 0)
+      if (wbcg && gtk_widget_get_mapped (GTK_WIDGET (wbcg_toplevel (wbcg))) && fake_plots + fake_screen_starts > 0)
         {
           started = 1;
           stage = 1;

@@ -140,7 +140,7 @@ hook (int reason)
   switch (stage)
     {
     case 0:
-      if (win && gtk_widget_get_mapped (win) && drawn > 0 && fake_plots > 0)
+      if (win && gtk_widget_get_mapped (win) && drawn > 0 && fake_plots + fake_screen_starts > 0)
         {
           int before = fake_plots;
           fill (0, 0, AW, AH, px (0, 0, 255));                        /* blue */

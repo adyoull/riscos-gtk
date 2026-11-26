@@ -103,7 +103,7 @@ hook (int reason)
 {
   int x, y, i;
 
-  if (stage == 0 && current && gtk_widget_get_mapped (current->window) && fake_plots > 0 &&
+  if (stage == 0 && current && gtk_widget_get_mapped (current->window) && fake_plots + fake_screen_starts > 0 &&
       current->path != NULL)
     {
       GtkWidget *button = find_type (current->window, GTK_TYPE_BUTTON);

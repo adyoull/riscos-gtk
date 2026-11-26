@@ -377,7 +377,7 @@ static void hook (int reason)
     case 0:
       top = main_window ();
       doc = top ? document_get_current () : NULL;
-      if (doc && doc->file_name && fake_plots > 0 && (main_handle = handle_at (top, &ox, &oy)))
+      if (doc && doc->file_name && fake_plots + fake_screen_starts > 0 && (main_handle = handle_at (top, &ox, &oy)))
         {
           printf ("# started: main window &%X, document %s\n", main_handle, doc->file_name);
           fake_open_window (FOREIGN, 0, 2048 - 1200, 220, 2048 - 600, 0, 0);
