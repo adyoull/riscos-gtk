@@ -79,6 +79,8 @@ fi
 case "$(sha256sum < "$GCCSDK_ENV/arm-riscos-gnueabihf/lib/libunixlib.a" | cut -d' ' -f1)" in
   df399f0418bf4406eda8c9d935fb67f1206ef67db300f3ffd300fd982d225e07)
     UNIXLIB_VERSION=5.0.3.11-crossdev1.14;;
+  4e89b228fa050533445f8b33f49ca623d0cf29fe467b873337f1e834e746e623)
+    UNIXLIB_VERSION=5.0.3.13-rc19-crossdev1.15-mwc2;;
   f8e76d36ce5495553153cb9e15c69084ad3938974288ababc34e90055226c6f4)
     UNIXLIB_VERSION=5.0.3.12;;
   4d1b3cc68cf906b66aa1a5cfe1f7321d39e0145336b454d7fbaa6df70e5a62a0)
@@ -116,8 +118,14 @@ export DEJAVU_FACES="DejaVuSans.ttf DejaVuSans-Bold.ttf DejaVuSans-Oblique.ttf"
 # a link can leave UnixLib's start-up reading a word off a word boundary
 # (abort before main on a Pi). Every link is also checked by
 # tools/check-data-align.py (build-app.sh, build-tests.sh, build-gtklibs.sh).
+# riscos-crossdev 1.15-mwc2 (a test toolchain, UnixLib 5.0.3.13-rc19:
+# errno through __errno_location, as MWC worker cores need) is let through
+# for test devkits (Strada's, 2026-12-03). Releases stay on 1.14: their
+# shared libraries must load with released UnixLib 5.0.3.12, which has no
+# __errno_location.
 if [ "$TARGET" = riscos ] && [ "$UNIXLIB_VERSION" != 5.0.3.11-crossdev1.14 ] &&
-   [ "$UNIXLIB_VERSION" != 5.0.3.12 ]; then
+   [ "$UNIXLIB_VERSION" != 5.0.3.12 ] &&
+   [ "$UNIXLIB_VERSION" != 5.0.3.13-rc19-crossdev1.15-mwc2 ]; then
   echo "env.sh: $GCCSDK_ENV links UnixLib $UNIXLIB_VERSION; riscos-gtk needs riscos-crossdev 1.14's 5.0.3.11:" >&2
   echo "  use riscos-crossdev v1.14 (make prebuilt there, into an empty toolchain/env)" >&2
   return 1 2>/dev/null || exit 1

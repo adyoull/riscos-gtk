@@ -58,6 +58,14 @@ rm -rf "$P"/lib/libetpan.* "$P"/lib/libnettle.* "$P"/lib/libhogweed.* "$P"/lib/l
        "$P"/lib/pkgconfig/gumbo.pc "$P"/include/libetpan "$P"/include/libetpan.h \
        "$P"/include/nettle "$P"/include/gumbo.h "$P"/include/tag_enum.h \
        "$P"/lib/libical*.a "$P"/lib/pkgconfig/libical.pc "$P"/lib/cmake/LibIcal "$P"/include/libical
+# No library may read UnixLib's global errno: code compiled with headers
+# from before UnixLib 5.0.3.13-rc4 does, and on an MWC worker core that is
+# core 0's last error, not the thread's own (Strada's GLib socket reads,
+# 2026-12-03). riscos-crossdev's check (1.15-mwc and later; with a UnixLib
+# that has only the global errno it passes with a note).
+if [ -x "$RCD_DIR/checks/check-old-errno.sh" ]; then
+  "$RCD_DIR/checks/check-old-errno.sh" "$P"/lib/*.a
+fi
 # nor AbiWord's equations (GtkMathView)
 rm -rf "$P"/lib/libmathview*.a "$P"/lib/pkgconfig/mathview-*.pc "$P"/include/gtkmathview
 # nor Gnumeric's (GOffice is GPL). libxml2, libcroco and librsvg stay:
