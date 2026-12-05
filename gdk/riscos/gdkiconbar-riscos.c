@@ -289,7 +289,6 @@ void
 _gdk_riscos_iconbar_startup (int task, const char *task_name)
 {
   int other, block[64];
-  _kernel_swi_regs r;
 
   if (!wanted () || (other = already_running (task, task_name)) == 0)
     return;
@@ -308,9 +307,8 @@ _gdk_riscos_iconbar_startup (int task, const char *task_name)
   if (debug ())
     g_printerr ("riscos-gtk: %s is already running: %s\n", task_name,
                 bar.start_file ? "file handed to it" : "nothing to do");
-  r.r[0] = task;
-  r.r[1] = 0x4B534154;
-  _kernel_swi (Wimp_CloseDown, &r, &r);
+  /* the Wimp closes the task down when it exits; atexit functions run
+     before that, in a live task */
   exit (0);
 }
 

@@ -1567,15 +1567,12 @@ handle_message (GdkRiscosServer *server, int reason, int *block)
   switch (block[4])
     {
     case MESSAGE_QUIT:
-      {
-        _kernel_swi_regs r;
-        if (server->shown_shape != RISCOS_POINTER_DEFAULT)
-          _gdk_riscos_pointer_show (RISCOS_POINTER_DEFAULT);
-        r.r[0] = server->task;
-        r.r[1] = 0x4B534154;
-        swi (Wimp_CloseDown, &r);
-        exit (0);
-      }
+      /* no Wimp_CloseDown here: the program's atexit functions (Mesa's,
+         the program's own) run in a live task, and the Wimp closes the
+         task down when it exits (OS_Exit), as when main returns */
+      if (server->shown_shape != RISCOS_POINTER_DEFAULT)
+        _gdk_riscos_pointer_show (RISCOS_POINTER_DEFAULT);
+      exit (0);
     case MESSAGE_MODECHANGE:
       /* the Wimp puts the normal pointer back; track_pointer sets ours */
       server->shown_shape = RISCOS_POINTER_DEFAULT;

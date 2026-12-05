@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (next !GTKLibs)
+- **Message_Quit no longer calls Wimp_CloseDown before exit()**
+  (gdkriscos-server.c; also a second copy handing its file to the first,
+  gdkiconbar-riscos.c). The program's atexit functions (Mesa's, the
+  program's own) ran in a task already closed down; the PRMs put
+  Wimp_CloseDown just before OS_Exit. Now the task is closed down by the
+  Wimp when it exits, as it already was when main returns.
+
 ## !GTKLibs 3.24.52-35 (2026-11-26)
 Scrolling 77 → 98 steps a second on a Pi 4 (tests/rol/scrollbench.c, a
 900x640 text view, 300 steps; two or three runs of each):
